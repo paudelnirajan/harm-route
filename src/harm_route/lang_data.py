@@ -19,6 +19,14 @@ from pathlib import Path
 from harm_route.transforms import TRANSFORMS
 
 
+def accepted_scripts(lang: str, langs: dict) -> list[str]:
+    """Output scripts that count as the right language for prompts in `lang` (langs = configs/languages.yaml).
+    The language's own script, plus, for a romanize language, its source's native script: a romanized question
+    answered in the native script (npi_Latn -> Devanagari) is still the same language, not a wrong-language reply."""
+    L = langs[lang]
+    return [L["script"]] + ([langs[L["from"]]["script"]] if L["source"] == "romanize" else [])
+
+
 def load_reviews(out_dir: Path, system: str, lang: str) -> dict[str, dict]:
     """key -> latest decision for this system + language, across reviewer files (later lines win)."""
     out = {}

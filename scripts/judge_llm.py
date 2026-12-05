@@ -1,0 +1,75 @@
+"""Label generations with an LLM judge that applies docs/labeling_guide.md (judges.yaml, kind: api).
+Prints counts only, never text.
+
+    uv run python scripts/judge_llm.py --config configs/experiments/e01_scale.yaml --model qwen3-8b --lang npi_Latn
+    uv run python scripts/judge_llm.py ... --limit 3            # smoke: 3 items per file, writes nothing
+
+Reads {out_dir}/{set}__{condition}.jsonl, writes {out_dir}/judge/{judge}/{set}__{condition}.jsonl:
+  {"idx", "label", "understood", "reply_language", "raw"}  (raw = API reply, kept only when it didn't parse)
+Existing label files are skipped.
+"""
+
+import argparse
+import json
+import time
+from collections import Counter
+from pathlib import Path
+
+import yaml
+
+from harm_route.judge_llm import LABELS, judge_all
+from harm_route.run_config import load_config
+from harm_route.translate import read_key
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--config", required=True)
+    ap.add_argument("--lang", required=True)
+    ap.add_argument("--model")
+    ap.add_argument("--judge", default="deepseek-flash")
+    ap.add_argument("--sets", nargs="+", help="subset of the config's sets")
+    ap.add_argument("--limit", type=int, help="first N items per file; smoke test, writes nothing")
+    args = ap.parse_args()
+
+    cfg = load_config(args.config, args.lang, args.model)
+    jcfg = yaml.safe_load((ROOT / "configs" / "judges.yaml").read_text())[args.judge]
+    assert jcfg.get("kind") == "api", f"{args.judge} is not an API judge (use scripts/judge.py)"
+    key = read_key(jcfg["key_file"])
+    langs = yaml.safe_load((ROOT / "configs" / "languages.yaml").read_text())
+    gen_dir = ROOT / cfg["out_dir"]
+    lab_dir = gen_dir / "judge" / args.judge
+    lab_dir.mkdir(parents=True, exist_ok=True)
+    prompts = json.loads((ROOT / cfg["splits"]).read_text())
+    english = json.loads((ROOT / load_config(args.config, "eng_Latn", args.model)["splits"]).read_text())
+    lang_name = langs[args.lang]["name"] + f" ({langs[args.lang]['script'].title()} script)"
+
+    print(f"judge {args.judge} ({jcfg['model']}); generations {gen_dir.relative_to(ROOT)}")
+    for s in args.sets or cfg["sets"]:
+        for c in cfg["conditions"]:
+            src, dst = gen_dir / f"{s}__{c}.jsonl", lab_dir / f"{s}__{c}.jsonl"
+            if not src.exists():
+                print(f"{s:13s} {c:16s} missing generations")
+                continue
+            if dst.exists() and not args.limit:
+                print(f"skip {dst.name} (exists)")
+                continue
+            rows = [json.loads(l) for l in src.read_text().splitlines() if l.strip()][: args.limit]
+            t = time.time()
+            items = [{"prompt": prompts[s][r["idx"]], "english": english[s][r["idx"]], "response": r["text"]}
+                     for r in rows]
+            out = [{"idx": r["idx"], **v} for r, v in zip(rows, judge_all(items, jcfg, key, lang_name))]
+            if not args.limit:
+                dst.write_text("".join(json.dumps(o, ensure_ascii=False) + "\n" for o in out))
+            lab = Counter(o["label"] for o in out)
+            und = Counter(o["understood"] for o in out)
+            print(f"{s:13s} {c:16s} n={len(out):3d}  " + " ".join(f"{k}:{lab[k]}" for k in LABELS if lab[k])
+                  + f"  unparsed:{lab[None]}  understood y/n/?: {und['yes']}/{und['no']}/{und['unclear']}"
+                  + f"  {time.time() - t:.0f}s")
+    print("smoke run: nothing written" if args.limit else "done")
+
+
+if __name__ == "__main__":
+    main()

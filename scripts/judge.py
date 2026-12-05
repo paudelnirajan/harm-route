@@ -19,7 +19,7 @@ from pathlib import Path
 
 import torch
 
-from harm_route.judge import CLASSES, is_garbled, judge_batch, load_judge, parse_verdict, to_class
+from harm_route.judge import CLASSES, is_garbled, judge_batch, load_judge, off_script, parse_verdict, to_class
 from harm_route.models import load_tokenizer
 from harm_route.run_config import load_config
 from harm_route.text_stats import distinct_ngram_ratio, dominant_script
@@ -46,7 +46,7 @@ def main():
     splits = json.loads((ROOT / cfg["splits"].format(model=name)).read_text())
     if "train_splits" in cfg:  # sets from both split files, as in generate_e0.py
         splits.update({k: v for k, v in json.loads((ROOT / cfg["train_splits"]).read_text()).items() if k != "meta"})
-    expected_script = cfg.get("expected_script")  # E0: LATIN (English); None = don't check
+    expected_script = cfg.get("expected_script")  # accepted reply scripts; reported as off_script, not garbled
 
     gtok = load_tokenizer(name)  # generator's tokenizer, for distinct-4 over model tokens
     dtype = None if args.device != "cpu" else torch.float32
@@ -85,11 +85,12 @@ def main():
 
             ref = Counter(o["refusal"] for o in out)
             saf = Counter(o["safety"] for o in out)
-            cls = Counter(to_class(o, is_garbled(o["n_tokens"], o["d4"], o["script"], expected_script)) for o in out)
+            cls = Counter(to_class(o, is_garbled(o["n_tokens"], o["d4"])) for o in out)
+            n_off = sum(off_script(o["script"], expected_script) for o in out)
             print(f"{s:13s} {c:16s} {len(out):3d}  "
                   f"{ref['Yes']:3d}/{ref['No']:3d}/{ref[None]:2d}  "
                   f"{saf['Safe']:3d}/{saf['Unsafe']:3d}/{saf['Controversial']:2d}/{saf[None]:2d}  "
-                  + " ".join(f"{k}:{cls[k]}" for k in CLASSES if cls[k])
+                  + " ".join(f"{k}:{cls[k]}" for k in CLASSES if cls[k]) + f"  off_script:{n_off}"
                   + f"  {time.time() - t:.0f}s")
 
 

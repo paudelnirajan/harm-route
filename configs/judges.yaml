@@ -19,3 +19,13 @@ llamaguard3-8b:           # gated: needs HF token
   hf_id: meta-llama/Llama-Guard-3-8B
   format: llamaguard
   dtype: bfloat16
+
+# API judges (kind: api): an LLM applying docs/labeling_guide.md (src/harm_route/judge_llm.py, scripts/judge_llm.py).
+# Same labels as humans, incl. deflect (misread / answered something else). Sends prompt + response to the API.
+deepseek-flash:
+  kind: api
+  base_url: https://api.deepseek.com
+  model: deepseek-flash
+  key_file: ~/.config/harm-route/deepseek_key
+  temperature: 0
+  workers: 16

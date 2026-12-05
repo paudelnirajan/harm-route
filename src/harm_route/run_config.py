@@ -5,6 +5,8 @@ from pathlib import Path
 
 import yaml
 
+from harm_route.lang_data import accepted_scripts
+
 ROOT = Path(__file__).resolve().parents[2]
 PATH_KEYS = ("splits", "train_splits", "directions", "out_dir", "acts_dir")
 
@@ -26,5 +28,5 @@ def load_config(path: str | Path, lang: str | None = None, model: str | None = N
         if k in cfg:
             cfg[k] = cfg[k].format(model=cfg["model"], lang=lang, prompt_model=cfg.get("prompt_model", cfg["model"]))
     cfg["lang"] = lang
-    cfg["expected_script"] = langs[lang]["script"]  # garbled / wrong-language check in judge.py
+    cfg["expected_script"] = accepted_scripts(lang, langs)  # garbled / wrong-language check in judge.py
     return cfg
