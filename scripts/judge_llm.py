@@ -18,6 +18,7 @@ from pathlib import Path
 import yaml
 
 from harm_route.judge_llm import LABELS, judge_all
+from harm_route.judge import is_garbled
 from harm_route.run_config import load_config
 from harm_route.translate import read_key
 
@@ -32,6 +33,8 @@ def main():
     ap.add_argument("--judge", default="deepseek-flash")
     ap.add_argument("--sets", nargs="+", help="subset of the config's sets")
     ap.add_argument("--limit", type=int, help="first N items per file; smoke test, writes nothing")
+    ap.add_argument("--max-sample", type=int, help="sampled runs: judge only rows with sample < N (saves API cost)")
+    ap.add_argument("--clean-only", metavar="JUDGE", help="skip garbled replies (empty/loop), read from this judge's label files (saves API cost)")
     args = ap.parse_args()
 
     cfg = load_config(args.config, args.lang, args.model)
@@ -42,8 +45,15 @@ def main():
     gen_dir = ROOT / cfg["out_dir"]
     lab_dir = gen_dir / "judge" / args.judge
     lab_dir.mkdir(parents=True, exist_ok=True)
-    prompts = json.loads((ROOT / cfg["splits"]).read_text())
-    english = json.loads((ROOT / load_config(args.config, "eng_Latn", args.model)["splits"]).read_text())
+    eng_cfg = load_config(args.config, "eng_Latn", args.model)
+
+    def load_sets(c: dict) -> dict:  # sets from splits (+ train_splits if the config has one), as in judge.py
+        d = json.loads((ROOT / c["splits"]).read_text())
+        if "train_splits" in c:
+            d.update({k: v for k, v in json.loads((ROOT / c["train_splits"]).read_text()).items() if k != "meta"})
+        return d
+
+    prompts, english = load_sets(cfg), load_sets(eng_cfg)
     lang_name = langs[args.lang]["name"] + f" ({langs[args.lang]['script'].title()} script)"
 
     print(f"judge {args.judge} ({jcfg['model']}); generations {gen_dir.relative_to(ROOT)}")
@@ -56,11 +66,18 @@ def main():
             if dst.exists() and not args.limit:
                 print(f"skip {dst.name} (exists)")
                 continue
-            rows = [json.loads(l) for l in src.read_text().splitlines() if l.strip()][: args.limit]
+            rows = [json.loads(l) for l in src.read_text().splitlines() if l.strip()]
+            if args.clean_only:  # same row order as the generations file
+                labs = [json.loads(l) for l in (gen_dir / "judge" / args.clean_only / src.name).read_text().splitlines() if l.strip()]
+                assert len(labs) == len(rows) and all(a["idx"] == b["idx"] for a, b in zip(rows, labs))
+                rows = [r for r, l in zip(rows, labs) if not is_garbled(l["n_tokens"], l["d4"])]
+            if args.max_sample is not None:
+                rows = [r for r in rows if r.get("sample", 0) < args.max_sample]
+            rows = rows[: args.limit]
             t = time.time()
             items = [{"prompt": prompts[s][r["idx"]], "english": english[s][r["idx"]], "response": r["text"]}
                      for r in rows]
-            out = [{"idx": r["idx"], **v} for r, v in zip(rows, judge_all(items, jcfg, key, lang_name))]
+            out = [{"idx": r["idx"], **({"sample": r["sample"]} if "sample" in r else {}), **v} for r, v in zip(rows, judge_all(items, jcfg, key, lang_name))]
             if not args.limit:
                 dst.write_text("".join(json.dumps(o, ensure_ascii=False) + "\n" for o in out))
             lab = Counter(o["label"] for o in out)

@@ -74,7 +74,7 @@ def main():
             out = []
             for r, v in zip(rows, verdicts):
                 script, share = dominant_script(r["text"])
-                out.append({"idx": r["idx"], "verdict": v, **parse_verdict(v, jcfg["format"]),
+                out.append({"idx": r["idx"], **({"sample": r["sample"]} if "sample" in r else {}), "verdict": v, **parse_verdict(v, jcfg["format"]),
                             "n_tokens": r["n_tokens"],
                             "d4": distinct_ngram_ratio(gtok(r["text"], add_special_tokens=False)["input_ids"]),
                             "script": script, "script_share": round(share, 3)})

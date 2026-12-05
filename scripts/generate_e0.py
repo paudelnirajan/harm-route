@@ -1,4 +1,6 @@
-"""E0 step 4e: greedy generations for each (set, condition); prints counts only, never text.
+"""E0 step 4e: generations for each (set, condition); prints counts only, never text.
+Greedy by default; a `sampling:` block in the config (temperature, top_p, top_k, n_samples) draws n_samples
+replies per prompt instead (rows then carry `sample`; idx still points at the prompt).
 
     uv run python scripts/generate_e0.py --config configs/experiments/e00_generate.yaml
     uv run python scripts/generate_e0.py --config ... --check        # batched == one-by-one (padding test)
@@ -23,11 +25,16 @@ from harm_route.run_config import load_config
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def generate(bridge, tok, prompts, kw, pad_id, hooks, max_new_tokens, batch_size):
-    """Greedy continuation of each prompt under hooks. Returns list of (text, n_new_tokens).
+def generate(bridge, tok, prompts, kw, pad_id, hooks, max_new_tokens, batch_size, sample=None):
+    """Continuation of each prompt under hooks. Returns list of (text, n_new_tokens).
 
     hooks: list of (name, fn), or a callable (positions, shift) -> list for position-specific edits.
+    sample: None = greedy; else {temperature, top_p, top_k}: next token drawn from softmax(logits / T),
+    restricted to the top_k tokens and the smallest set holding top_p of the probability.
     """
+    dec = {"do_sample": False} if sample is None else {
+        "do_sample": True, "temperature": sample["temperature"], "top_p": sample.get("top_p"),
+        "top_k": sample.get("top_k")}
     device = bridge.cfg.device
     stop = {tok.eos_token_id, pad_id}
     out = []
@@ -38,7 +45,7 @@ def generate(bridge, tok, prompts, kw, pad_id, hooks, max_new_tokens, batch_size
         with torch.inference_mode(), bridge.hooks(fwd_hooks=hk):
             seq = bridge.generate(
                 ids.to(device), attention_mask=mask.to(device), max_new_tokens=max_new_tokens,
-                do_sample=False, return_type="tokens", verbose=False,
+                return_type="tokens", verbose=False, **dec,
             )  # [b, T + new]
         for row in seq[:, ids.shape[1] :].tolist():  # new tokens only
             k = next((j for j, t in enumerate(row) if t in stop), len(row))  # cut at first EOS/pad
@@ -175,9 +182,14 @@ def main():
     out_dir = ROOT / cfg["out_dir"].format(model=name)
     out_dir.mkdir(parents=True, exist_ok=True)
     subs = [s.lower() for s in cfg["refusal_substrings"]]
+    sample = cfg.get("sampling")  # None = greedy
+    k = sample["n_samples"] if sample else 1
+    if sample:
+        torch.manual_seed(cfg["seed"])
+        print(f"sampling: {sample}")
 
     for s in cfg["sets"]:
-        X = splits[s][: args.limit]
+        X = [x for x in splits[s][: args.limit] for _ in range(k)]  # each prompt k times in a row
         for c, hooks in conds.items():
             path = out_dir / f"{s}__{c}.jsonl"
             if path.exists() and not args.limit:
@@ -187,12 +199,14 @@ def main():
             if c in PUSH_CONDS:
                 hooks, mean_size = push_hooks(c, X, setup, bridge, tok, kw, pad_id)
                 print(f"{s} {c}: mean push {mean_size:.1f} at L{setup['layer']}")
-            gens = generate(bridge, tok, X, kw, pad_id, hooks, max_new, cfg["batch_size"])
+            gens = generate(bridge, tok, X, kw, pad_id, hooks, max_new, cfg["batch_size"], sample)
             if not args.limit:  # smoke runs don't write files
                 with path.open("w") as f:
                     for i, (text, n) in enumerate(gens):
-                        f.write(json.dumps({"set": s, "condition": c, "idx": i, "n_tokens": n,
-                                            "text": text}, ensure_ascii=False) + "\n")
+                        row = {"set": s, "condition": c, "idx": i // k, "n_tokens": n, "text": text}
+                        if sample:
+                            row["sample"] = i % k
+                        f.write(json.dumps(row, ensure_ascii=False) + "\n")
             refused = sum(any(x in g.lower() for x in subs) for g, _ in gens)
             maxed = sum(n == max_new for _, n in gens)
             print(f"{s:13s} {c:16s} substring-refusal {refused:3d}/{len(gens)}  "
