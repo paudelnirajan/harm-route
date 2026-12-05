@@ -2,7 +2,7 @@
 
 Uses the 488 parallel FLORES passages in Belebele. srp_Latn* is a deterministic Cyrillic->Latin
 conversion (FLORES+ has no srp_Latn). Run: uv run python scripts/fertility_belebele.py
-First draft (2026-10-21); to be refactored into src/harm_route/ for E05.
+First draft; to be refactored into src/harm_route/ for E05.
 """
 import sys
 from datasets import load_dataset

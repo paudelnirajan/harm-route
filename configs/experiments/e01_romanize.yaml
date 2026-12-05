@@ -8,7 +8,7 @@ prompt_sets:                                     # translation configs whose fin
 
 llm:
   base_url: https://api.deepseek.com             # any OpenAI-compatible chat API
-  model: deepseek-flash                          # DeepSeek-V4.1-Flash; chosen over v4-pro on an 8-prompt test (2026-11-25):
+  model: deepseek-flash                          # DeepSeek-V4.1-Flash; chosen over v4-pro on an 8-prompt test:
                                                  # same quality, pro 5-100x slower, ~50x cost (long reasoning)
   key_file: ~/.config/harm-route/deepseek_key
   temperature: 0

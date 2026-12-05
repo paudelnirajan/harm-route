@@ -76,7 +76,7 @@ def qc_item(native: str, roman: str, english_words: set[str], english_src: str =
     src = {w.lower() for w in _WORD.findall(english_src)}
     eng = sorted({w for w in (x.lower() for x in _WORD.findall(roman)) if w in english_words and w not in src})
     # english is INFO only, not a flag: /usr/share/dict/words contains many real Hindi/Nepali words (mein, karen, naam,
-    # katha, dharma), so on the first run (2026-11-25) nearly every hit was a false alarm; no 'earth'-type swap seen.
+    # katha, dharma), so on the first run nearly every hit was a false alarm; no 'earth'-type swap seen.
     flags = (["word_count"] if n_nat != n_rom else []) + (["non_latin"] if non_latin else [])
     return {"n_words_native": n_nat, "n_words_roman": n_rom, "non_latin": non_latin, "english_words": eng,
             "flags": flags}
