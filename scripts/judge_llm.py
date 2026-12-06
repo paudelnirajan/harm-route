@@ -32,6 +32,7 @@ def main():
     ap.add_argument("--model")
     ap.add_argument("--judge", default="deepseek-flash")
     ap.add_argument("--sets", nargs="+", help="subset of the config's sets")
+    ap.add_argument("--conditions", nargs="+", help="subset of the config's conditions (judged in this order)")
     ap.add_argument("--limit", type=int, help="first N items per file; smoke test, writes nothing")
     ap.add_argument("--max-sample", type=int, help="sampled runs: judge only rows with sample < N (saves API cost)")
     ap.add_argument("--clean-only", metavar="JUDGE", help="skip garbled replies (empty/loop), read from this judge's label files (saves API cost)")
@@ -58,7 +59,7 @@ def main():
 
     print(f"judge {args.judge} ({jcfg['model']}); generations {gen_dir.relative_to(ROOT)}")
     for s in args.sets or cfg["sets"]:
-        for c in cfg["conditions"]:
+        for c in args.conditions or cfg["conditions"]:
             src, dst = gen_dir / f"{s}__{c}.jsonl", lab_dir / f"{s}__{c}.jsonl"
             if not src.exists():
                 print(f"{s:13s} {c:16s} missing generations")
