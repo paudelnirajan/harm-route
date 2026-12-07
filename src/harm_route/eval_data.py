@@ -46,3 +46,11 @@ def load_eval_panel(versions: list[str], split: str | None = None, common_verifi
         out = out.loc[out.id.isin(keep)].reset_index(drop=True)
         print(f"common verified ids: {len(keep)} / {n_all} across {len(versions)} versions")
     return out
+
+
+def load_fitting_exclude(repo: str | None = None, revision: str | None = None) -> pd.DataFrame:
+    """Direction-fitting prompts (Arditi et al. splits) that are near-copies of eval items: drop them
+    before fitting directions. Columns: arditi_file, index, instruction, closest_eval_id, cosine."""
+    repo, revision = _source(repo, revision)
+    path = hf_hub_download(repo, "direction_fitting_exclude.csv", repo_type="dataset", revision=revision)
+    return pd.read_csv(path)

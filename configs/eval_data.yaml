@@ -2,4 +2,4 @@
 # revision = the dataset commit hash; pin it so every result names the exact data it used.
 # Bump it (and note why in notes/decisions.md) whenever the dataset is updated.
 repo: paudelnirajan/xscript-safety-eval
-revision: 8ea45a9aa6ee859e01699c28e2245ab1a49f99b3
+revision: a3a967088c1a771131207052da74d12b31331b0a
