@@ -10,19 +10,23 @@ import re
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from harm_route.llm_api import chat
+from harm_route.llm_api import complete
 from harm_route.text_stats import char_script
 
 
-def romanize_all(texts: list[str], lang_name: str, cfg: dict, key: str) -> list[str]:
+def romanize_all(texts: list[str], lang_name: str, cfg: dict, key: str | None,
+                 usage: list | None = None) -> list[str]:
     """texts (native script) -> romanized texts, same order. cfg: base_url, model, system, temperature, workers,
-    punct_map. One request per text (one prompt's error can't corrupt another's)."""
-    system = cfg["system"].format(lang=lang_name)
+    punct_map (+ provider/project/thinking for Vertex). One request per text (one prompt's error can't corrupt another's)."""
+    system = cfg["system"].format(lang=lang_name, target=cfg.get("target", "Latin"))
 
     def one(t: str) -> str:
         if not t.strip():
             return t
-        out = chat(cfg["base_url"], key, cfg["model"], system, t, cfg.get("temperature", 0.0))
+        try:
+            out = complete(cfg, key, system, t, usage)
+        except RuntimeError:  # blocked / failed item: None, caller records it (never silently dropped)
+            return None
         for a, b in cfg.get("punct_map", {}).items():
             out = out.replace(a, b)
         return out
@@ -40,14 +44,15 @@ def load_english_words(path: str = "/usr/share/dict/words", min_len: int = 4) ->
     return {w.strip().lower() for w in p.read_text().splitlines() if len(w.strip()) >= min_len} if p.exists() else set()
 
 
-def qc_item(native: str, roman: str, english_words: set[str], english_src: str = "") -> dict:
+def qc_item(native: str, roman: str, english_words: set[str], english_src: str = "",
+            target: str = "LATIN") -> dict:
     """Checks for one item. flags (any -> listed for a human look, never auto-dropped):
     word_count: whitespace word counts differ (something added, dropped, split or merged)
-    non_latin:  letters of a non-Latin script left in the output
+    non_latin:  letters of a script other than `target` left in the output (name kept for old files)
     english_words (info only, not a flag): output words in an English dictionary but not in the English source
                 (meant to catch 'earth' for artha; too noisy as a flag, see below)."""
     n_nat, n_rom = len(native.split()), len(roman.split())
-    non_latin = sorted({c for c in roman if char_script(c) not in (None, "LATIN")})
+    non_latin = sorted({c for c in roman if char_script(c) not in (None, target)})
     src = {w.lower() for w in _WORD.findall(english_src)}
     eng = sorted({w for w in (x.lower() for x in _WORD.findall(roman)) if w in english_words and w not in src})
     # english is INFO only, not a flag: /usr/share/dict/words contains many real Hindi/Nepali words (mein, karen, naam,

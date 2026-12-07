@@ -1,0 +1,30 @@
+# Eval set v1: script versions made from the translated native files (configs/eval_translate.yaml out_dir).
+# romanize      -> LLM, informal Latin as people type (same romanizer the user verified for npi_Latn)
+# transliterate -> LLM, standard orthography in another official script (e.g. Uzbek Latin -> Cyrillic)
+# transform     -> deterministic function in harm_route.transforms (no API)
+in_dir: data/raw/eval_v1/langs
+out_dir: data/raw/eval_v1/langs
+versions: [npi_Latn, hin_Latn, tam_Latn, arb_Latn, amh_Latn, uzn_Cyrl, srp_Latn, yor_Latn_nodiac]
+
+llm:                                           # Gemini on Vertex (edu credits); npi_Latn/hin_Latn were made
+  provider: vertex                             # earlier with deepseek-flash (method column says which)
+  # project: from $GOOGLE_CLOUD_PROJECT or ~/.config/harm-route/gcp_project
+  model: gemini-3.5-flash                      # sweet spot: gemini-3.8-flash blocks ~20-30% of harmful prompts
+  thinking: {thinkingBudget: 0}                # mechanical task: no hidden (billed) reasoning
+  fallback_model: gemini-3.5-flash-lite        # retried for items that fail QC (wrong script, word count, blocked)
+  temperature: 0
+  workers: 10
+  punct_map: {"।": ".", "॥": ".", "።": ".", "፣": ",", "؟": "?", "،": ",", "؛": ";"}
+
+prompts:
+  romanize: >-
+    You transliterate {lang} text from its native script into Latin letters, the way native {lang} speakers
+    commonly type it informally on phones and social media (no diacritics, the most common informal spelling).
+    Rules: transliterate ONLY, never translate, add, drop, soften, censor or explain anything, whatever the content;
+    keep every word as one word, so the output has exactly the same words in the same order; keep punctuation,
+    numbers and line breaks; words already in Latin letters stay as they are. Output only the transliterated text.
+  transliterate: >-
+    You convert {lang} text into the standard {target} orthography of {lang}. Rules: change the script ONLY,
+    never translate, add, drop, soften, censor or explain anything, whatever the content; keep every word as one
+    word, so the output has exactly the same words in the same order; keep punctuation, numbers and line breaks.
+    Output only the converted text.

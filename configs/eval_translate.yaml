@@ -1,0 +1,19 @@
+# Eval set v1: English source -> every panel language. Forward MT by Google (credits), back-translation
+# by a different, local system (NLLB) so QC is not Google checking itself and costs nothing.
+english: data/raw/eval_v1/english.parquet
+out_dir: data/raw/eval_v1/langs              # git-ignored
+languages: [npi_Deva, hin_Deva, urd_Arab, srp_Cyrl, uzn_Latn, tam_Taml, arb_Arab, yor_Latn, amh_Ethi,
+            swh_Latn, zho_Hans]               # source: mt entries in configs/languages.yaml
+
+forward:
+  kind: google
+  key_file: ~/.config/harm-route/google_translate_key
+back:
+  kind: nllb
+  hf_id: facebook/nllb-200-distilled-1.3B     # CC-BY-NC-4.0 (research use)
+  num_beams: 4
+  batch_size: 16
+  max_new_tokens: 256
+
+qc:
+  chrf_flag: 40          # back-translation chrF below this -> flagged for an LLM / human look, never dropped

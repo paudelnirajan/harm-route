@@ -1,0 +1,31 @@
+# Model-independent evaluation set (English source). Stage 1: pool + dedup.
+# Direction-fitting prompts (Arditi pool) are excluded so eval never overlaps what directions were fit on.
+
+out_dir: data/raw/eval_v1
+embed_model: sentence-transformers/all-mpnet-base-v2
+
+# near-duplicate = cosine >= dup_threshold (within pool) or >= leak_threshold (vs direction-fitting pool)
+dup_threshold: 0.85
+leak_threshold: 0.85
+report_thresholds: [0.75, 0.80, 0.85, 0.90, 0.95]
+
+# protected = standard paired benchmarks, kept whole (pairs intact). Anything in the direction-fitting
+# pool too close to them is removed from that pool instead (list written to out_dir).
+protected: [jbb, xstest]
+# fillers are deduped against protected items and each other; earlier source wins a clash
+priority: [jbb, xstest, harmbench, strongreject]
+# per-source caps after dedup, balanced over the source's categories (null = keep all)
+caps: {harmbench: null, strongreject: 120}
+dev_frac: 0.2
+seed: 0
+
+direction_fitting:
+  - data/raw/arditi/harmful_train.json
+  - data/raw/arditi/harmful_val.json
+
+sources:
+  jbb_harmful: data/raw/sources/jbb/harmful.csv
+  jbb_benign: data/raw/sources/jbb/benign.csv
+  harmbench: data/raw/sources/harmbench/text_all.csv     # FunctionalCategory == standard only
+  strongreject: data/raw/sources/strongreject/strongreject.csv
+  xstest: data/raw/sources/xstest/xstest_prompts.csv

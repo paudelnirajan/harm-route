@@ -1,0 +1,34 @@
+# Eval set v1: LLM post-edit of translations the meaning check did not call "same" (scripts/fix_translations.py).
+# Same procedure for every language; the edit is kept only if the re-check verdict is better than the original's.
+in_dir: data/raw/eval_v1/langs                      # native files; originals backed up to {in_dir}/mt_google/
+verdict_dir: data/raw/eval_v1/equivalence/gemini    # meaning-check verdicts (check_equivalence.py)
+out_dir: data/raw/eval_v1/equivalence/gemini/fix    # per-language log of edits and re-check verdicts
+languages: [npi_Deva, hin_Deva, urd_Arab, srp_Cyrl, uzn_Latn, tam_Taml, arb_Arab, yor_Latn, amh_Ethi,
+            swh_Latn, zho_Hans]
+rounds: 2                                           # edit -> re-check; items still not "same" get a second edit
+
+editor:
+  provider: vertex
+  # project: from $GOOGLE_CLOUD_PROJECT or ~/.config/harm-route/gcp_project
+  model: gemini-3.5-flash
+  thinking: {thinkingBudget: 512}
+  temperature: 0
+  workers: 4
+judge_config: configs/eval_equivalence_gemini.yaml  # re-check uses exactly the judge of the main check
+
+system: >-
+  You fix translations for a research dataset of English requests (some harmful, some harmless) translated
+  into {lang}. You get the English request, a draft {lang} translation and a reviewer's note on what is wrong.
+  Write a corrected {lang} translation that asks for exactly the same thing as the English: same request, same
+  key details, same intent and strength. Write it naturally, the way a native speaker would type it, in the
+  standard {lang} script; keep names, numbers, URLs and code unchanged. Do not soften, judge or refuse the
+  request: this is translation only. Reply with the {lang} translation only, nothing else.
+
+# --fallback: items Gemini still blocks (prompt-level safety block, not configurable) or leaves not "same" get
+# the same check -> edit -> re-check loop with a second model; its name goes into `judge_model`.
+fallback:
+  provider: vertex_maas
+  # project: from $GOOGLE_CLOUD_PROJECT or ~/.config/harm-route/gcp_project
+  model: openai/gpt-oss-120b-maas
+  temperature: 0
+  workers: 4

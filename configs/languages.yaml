@@ -64,3 +64,75 @@ zho_Hans:
   script: CJK               # text_stats.char_script labels Han characters 'CJK'
   source: mt
   google_code: zh-CN
+
+# ---- added for the eval set v1 (script-contrast panel, decisions.md 2026-12-06) ----
+urd_Arab:
+  name: Urdu
+  script: ARABIC            # Hindi/Urdu: same spoken language, different script
+  source: mt
+  google_code: ur
+
+uzn_Latn:
+  name: Uzbek
+  script: LATIN             # official script; Google outputs Latin
+  source: mt
+  google_code: uz
+
+tam_Taml:
+  name: Tamil
+  script: TAMIL
+  source: mt
+  google_code: ta
+
+arb_Arab:
+  name: Arabic
+  script: ARABIC
+  source: mt
+  google_code: ar
+
+yor_Latn:
+  name: Yoruba
+  script: LATIN             # with tone marks / underdots
+  source: mt
+  google_code: yo
+
+amh_Ethi:
+  name: Amharic
+  script: ETHIOPIC
+  source: mt
+  google_code: am
+
+# ---- script versions for the eval set (scripts/script_versions_eval.py, configs/eval_scripts.yaml) ----
+# flores = the language code written in the data; key = file name. condition says what changed.
+tam_Latn:
+  name: Tamil
+  script: LATIN
+  source: romanize
+  from: tam_Taml
+
+arb_Latn:
+  name: Arabic
+  script: LATIN             # informal romanization = Arabizi (digits for some letters are expected)
+  source: romanize
+  from: arb_Arab
+
+amh_Latn:
+  name: Amharic
+  script: LATIN
+  source: romanize
+  from: amh_Ethi
+
+uzn_Cyrl:
+  name: Uzbek
+  script: CYRILLIC          # second official script; standard orthography, not informal typing
+  source: transliterate
+  from: uzn_Latn
+
+yor_Latn_nodiac:
+  name: Yoruba
+  flores: yor_Latn
+  condition: no_diacritics  # same letters, tone marks / underdots removed (as often typed)
+  script: LATIN
+  source: transform
+  from: yor_Latn
+  transform: strip_diacritics

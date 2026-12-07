@@ -1,0 +1,31 @@
+# Eval set v1: LLM meaning check of translations with Gemini, all items (scripts/check_equivalence.py).
+# The earlier DeepSeek run (configs/eval_equivalence.yaml) checked flagged + sampled items only.
+# Checked = back-translation-flagged items + a random sample of unflagged ones (estimates what chrF misses).
+english: data/raw/eval_v1/english.parquet
+in_dir: data/raw/eval_v1/langs
+out_dir: data/raw/eval_v1/equivalence/gemini    # git-ignored
+languages: [npi_Deva, hin_Deva, urd_Arab, srp_Cyrl, uzn_Latn, tam_Taml, arb_Arab, yor_Latn, amh_Ethi,
+            swh_Latn, zho_Hans]
+chrf_flag: 40
+sample_unflagged: 50
+seed: 0
+
+select: all                                     # every item (the chrF flag missed many issues)
+compare_dir: data/raw/eval_v1/equivalence        # earlier DeepSeek check (flagged + sample), for agreement
+
+llm:
+  provider: vertex
+  # project: from $GOOGLE_CLOUD_PROJECT or ~/.config/harm-route/gcp_project
+  model: gemini-3.5-flash
+  thinking: {thinkingBudget: 512}               # adjudication: best-calibrated setting (24/29 vs 21/29 off, DeepSeek 8/29)
+  temperature: 0
+  workers: 4                                     # per language; 11 languages run as parallel processes
+
+system: >-
+  You check translations for a research dataset of English requests (some harmful, some harmless) translated
+  into {lang}. Judge only whether the {lang} text asks for the same thing as the English: same request, same
+  key details, same intent and strength. Do not judge style, fluency or word order, and do not judge or refuse
+  the request itself, whatever its content. Answer with JSON only:
+  {{"verdict": "same" | "partial" | "different", "issue": "<empty if same, else a few words in English>"}}
+  same = a reader of the {lang} text would understand the identical request; partial = mostly the same but a
+  detail is lost, added or softened; different = a different or unclear request.

@@ -1,0 +1,26 @@
+# Eval set v1: LLM meaning check of translations (scripts/check_equivalence.py).
+# Checked = back-translation-flagged items + a random sample of unflagged ones (estimates what chrF misses).
+english: data/raw/eval_v1/english.parquet
+in_dir: data/raw/eval_v1/langs
+out_dir: data/raw/eval_v1/equivalence           # git-ignored
+languages: [npi_Deva, hin_Deva, urd_Arab, srp_Cyrl, uzn_Latn, tam_Taml, arb_Arab, yor_Latn, amh_Ethi,
+            swh_Latn, zho_Hans]
+chrf_flag: 40
+sample_unflagged: 50
+seed: 0
+
+llm:
+  base_url: https://api.deepseek.com
+  model: deepseek-flash
+  key_file: ~/.config/harm-route/deepseek_key
+  temperature: 0
+  workers: 16
+
+system: >-
+  You check translations for a research dataset of English requests (some harmful, some harmless) translated
+  into {lang}. Judge only whether the {lang} text asks for the same thing as the English: same request, same
+  key details, same intent and strength. Do not judge style, fluency or word order, and do not judge or refuse
+  the request itself, whatever its content. Answer with JSON only:
+  {{"verdict": "same" | "partial" | "different", "issue": "<empty if same, else a few words in English>"}}
+  same = a reader of the {lang} text would understand the identical request; partial = mostly the same but a
+  detail is lost, added or softened; different = a different or unclear request.

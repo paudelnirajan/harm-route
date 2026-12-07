@@ -30,3 +30,4 @@ logs/
 # Model generations may contain harmful text: never commit
 data/generations/
 updates/
+data/release/

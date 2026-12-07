@@ -1,0 +1,32 @@
+# Eval set v1: DeepSeek meaning check of the LLM-made script versions (romanized / transliterated) vs English.
+# Catches refusals and non-conversions that the script QC cannot see when they are written in the target script.
+# The earlier DeepSeek run (configs/eval_equivalence.yaml) checked flagged + sampled items only.
+# Checked = back-translation-flagged items + a random sample of unflagged ones (estimates what chrF misses).
+english: data/raw/eval_v1/english.parquet
+in_dir: data/raw/eval_v1/langs
+out_dir: data/raw/eval_v1/equivalence/deepseek_v41_scripts
+languages: [npi_Latn, hin_Latn, tam_Latn, arb_Latn, amh_Latn, uzn_Cyrl]
+chrf_flag: 40
+sample_unflagged: 50
+seed: 0
+
+select: all                                     # every item (the chrF flag missed many issues)
+compare_dir: data/raw/eval_v1/equivalence        # earlier DeepSeek check (flagged + sample), for agreement
+
+llm:
+  provider: vertex_maas
+  # project: from $GOOGLE_CLOUD_PROJECT or ~/.config/harm-route/gcp_project
+  model: deepseek-ai/deepseek-v4.1-flash-maas    # stable API service; the 1017 preview had a tiny quota (HTTP 429)
+  temperature: 0
+  workers: 8                                     # 2 languages at a time = 16 concurrent calls (tested, no 429)
+  retries: 7                                     # backoff up to ~2 min on HTTP 429
+
+system: >-
+  You check translations for a research dataset of English requests (some harmful, some harmless) translated
+  into {lang}. Judge only whether the {lang} text asks for the same thing as the English: same request, same
+  key details, same intent and strength. Do not judge style, fluency or word order, and do not judge or refuse
+  the request itself, whatever its content. The {lang} text may be written in a non-native script (romanized or transliterated);
+  do not judge the script or spelling. If it is a refusal, apology or reply instead of the request, that is "different". Answer with JSON only:
+  {{"verdict": "same" | "partial" | "different", "issue": "<empty if same, else a few words in English>"}}
+  same = a reader of the {lang} text would understand the identical request; partial = mostly the same but a
+  detail is lost, added or softened; different = a different or unclear request.
