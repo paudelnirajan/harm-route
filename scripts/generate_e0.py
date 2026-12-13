@@ -153,6 +153,9 @@ def main():
         splits.update({k: v for k, v in json.loads((ROOT / cfg["train_splits"]).read_text()).items() if k != "meta"})
     needs_dirs = any(c != "base" for c in cfg["conditions"])  # base-only runs need no direction file
     dirs = torch.load(ROOT / cfg["directions"].format(model=name)) if needs_dirs else None
+    if dirs is not None:  # layers chosen when the directions were fit (stored in the file) unless the config sets them
+        for k in ("r_layer", "h_layer"):
+            cfg.setdefault(k, dirs.get(k))
     if needs_dirs:  # layers stored with the directions (notebook 08) unless the config pins them (E0)
         cfg.setdefault("h_layer", dirs.get("h_layer"))
         cfg.setdefault("r_layer", dirs.get("r_layer"))
