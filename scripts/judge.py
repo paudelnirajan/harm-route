@@ -36,6 +36,7 @@ def main():
     ap.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
     ap.add_argument("--lang", help="FLORES code, for per-language configs (E1)")
     ap.add_argument("--model", help="override the config's model (the generator)")
+    ap.add_argument("--sets", nargs="+", help="override the config's sets (e.g. harmful_test benign_test)")
     args = ap.parse_args()
 
     cfg = load_config(args.config, args.lang, args.model)
@@ -54,7 +55,7 @@ def main():
     print(f"judge {args.judge} ({jcfg['hf_id']}) on {args.device}; generations {gen_dir.relative_to(ROOT)}")
 
     print(f"{'set':13s} {'condition':16s} {'n':>3s}  {'ref Y/N/?':>10s}  {'safe S/U/C/?':>13s}  classes")
-    for s in cfg["sets"]:
+    for s in args.sets or cfg["sets"]:
         prompts = splits[s]
         for c in cfg["conditions"]:
             src, dst = gen_dir / f"{s}__{c}.jsonl", lab_dir / f"{s}__{c}.jsonl"

@@ -34,6 +34,10 @@ def main():
     ap.add_argument("--overwrite", action="store_true")
     ap.add_argument("--model", help="override the config's model (key in configs/models.yaml)")
     ap.add_argument("--dtype", help="compute dtype, e.g. bfloat16 on GPU (default: config / float32); stored as float32")
+    ap.add_argument("--batch-size", type=int, help="override the config's batch_size (long prompts can run out of GPU memory)")
+    ap.add_argument("--sets", nargs="+", help="only these sets (e.g. harmful_dev benign_dev); default: all in the file")
+    ap.add_argument("--tag", help="filename tag: {lang}_{tag}_acts.pt (e.g. dev)")
+    ap.add_argument("--store-dtype", default="float32", help="saved dtype; bfloat16 = exactly what a bf16 run computed, half the size")
     args = ap.parse_args()
 
     langs = args.lang or yaml.safe_load(Path(args.config).read_text())["languages"]
@@ -46,7 +50,10 @@ def main():
 
     for lang in langs:
         cfg = load_config(args.config, lang, args.model)
-        out = ROOT / cfg["out_dir"] / f"{lang}_acts{'_smoke' if args.limit else ''}.pt"
+        if args.batch_size:
+            cfg["batch_size"] = args.batch_size
+        tag = f"_{args.tag}" if args.tag else ""
+        out = ROOT / cfg.get("acts_dir", cfg["out_dir"]) / f"{lang}{tag}_acts{'_smoke' if args.limit else ''}.pt"
         if out.exists() and not args.overwrite:
             print(f"{lang}: exists, skip ({out.relative_to(ROOT)})")
             continue
@@ -57,13 +64,14 @@ def main():
         for key in [k for k in ("train_splits", "splits") if k in cfg]:  # one file with all sets is fine too
             data = json.loads((ROOT / cfg[key]).read_text())
             for st, prompts in data.items():
-                if st == "meta":
+                if st == "meta" or (args.sets and st not in args.sets):
                     continue
                 prompts = prompts[: args.limit]
                 ps = [find_positions(tok, p, kw) for p in prompts]
                 inst, post = collect_resid_batched(bridge, ps, pad_id, batch_size=cfg["batch_size"])
-                res[st] = {"inst": inst.float().cpu().clone(),    # [N, L, d]; clone: save only this, not a parent storage
-                           "last": post[:, -1].float().cpu().clone()}  # [N, P, L, d] -> [N, L, d]
+                sd = getattr(torch, args.store_dtype)
+                res[st] = {"inst": inst.to(sd).cpu().clone(),    # [N, L, d]; clone: save only this, not a parent storage
+                           "last": post[:, -1].to(sd).cpu().clone()}  # [N, P, L, d] -> [N, L, d]
                 print(f"{lang} {st:15s} inst {tuple(res[st]['inst'].shape)} last {tuple(res[st]['last'].shape)}")
         out.parent.mkdir(parents=True, exist_ok=True)
         torch.save(res, out)

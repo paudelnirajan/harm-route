@@ -135,9 +135,13 @@ def main():
     ap.add_argument("--check", action="store_true", help="batched vs one-by-one on 4 prompts, then exit")
     ap.add_argument("--lang", help="FLORES code, for per-language configs (E1)")
     ap.add_argument("--model", help="override the config's model (key in configs/models.yaml)")
+    ap.add_argument("--batch-size", type=int, help="override the config's batch_size (long prompts can run out of GPU memory)")
+    ap.add_argument("--sets", nargs="+", help="override the config's sets (e.g. harmful_test benign_test)")
     args = ap.parse_args()
 
     cfg = load_config(args.config, args.lang, args.model)
+    if args.batch_size:
+        cfg["batch_size"] = args.batch_size
     name = cfg["model"]
     mcfg = model_config(name)
     kw = mcfg["template_kwargs"]
@@ -191,7 +195,7 @@ def main():
         torch.manual_seed(cfg["seed"])
         print(f"sampling: {sample}")
 
-    for s in cfg["sets"]:
+    for s in args.sets or cfg["sets"]:
         X = [x for x in splits[s][: args.limit] for _ in range(k)]  # each prompt k times in a row
         for c, hooks in conds.items():
             path = out_dir / f"{s}__{c}.jsonl"
