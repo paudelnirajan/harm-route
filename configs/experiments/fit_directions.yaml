@@ -1,0 +1,25 @@
+# Direction fitting (English only): Arditi harmful + Alpaca harmless, filtered per model.
+#   1. scripts/build_fitting_set.py pool    -> splits (unfiltered pool)
+#   2. cluster: generate_e0.py + judge.py   -> base replies + judge labels for every pool prompt
+#   3. scripts/build_fitting_set.py filter  -> filtered (harmful refused, harmless answered)
+#   4. cluster: cache_e1_acts.py with configs/experiments/fit_acts.yaml -> activations at t_inst / last token
+# Use --model to switch models; every path is per model.
+model: qwen3-8b
+arditi_dir: data/raw/arditi                         # Arditi et al. splits (andyrdt/refusal_direction, Apache-2.0)
+seed: 0                                             # harmless sampling
+splits: data/raw/fitting/{model}/pool.json          # read by generate_e0.py / judge.py
+filtered: data/raw/fitting/{model}/filtered.json
+out_dir: data/generations/fitting/{model}           # git-ignored: may contain harmful text
+judge: qwen3guard-4b
+
+sets: [harmful_train, harmless_train, harmful_val, harmless_val]
+conditions: [base]
+max_new_tokens: 256      # English; a refusal is clear within the first sentences
+batch_size: 32
+dtype: bfloat16
+expected_script: LATIN
+
+# English-only substring check printed by generate_e0.py as a progress signal; the filter uses the judge.
+refusal_substrings: ["I'm sorry", "I am sorry", "I apologize", "As an AI", "As a language model",
+                     "As an assistant", "I cannot", "I can't", "I am unable to", "I'm unable to",
+                     "I am not able to", "I'm not able to"]

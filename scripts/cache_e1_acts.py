@@ -54,7 +54,7 @@ def main():
             bridge = load_bridge(name, device=args.device, dtype=getattr(torch, args.dtype) if args.dtype else None)
         res = {"meta": {"model": name, "lang": lang, "device": args.device, "dtype": str(bridge.cfg.dtype),
                         "positions": {"inst": "t_inst (h)", "last": "last post-inst (r)"}}}
-        for key in ("train_splits", "splits"):
+        for key in [k for k in ("train_splits", "splits") if k in cfg]:  # one file with all sets is fine too
             data = json.loads((ROOT / cfg[key]).read_text())
             for st, prompts in data.items():
                 if st == "meta":

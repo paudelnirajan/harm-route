@@ -1,0 +1,8 @@
+# Activations for direction fitting: filtered English fitting set, every layer, at t_inst (h) and the
+# last template token (r). Run after scripts/build_fitting_set.py filter.
+#   uv run python scripts/cache_e1_acts.py --config configs/experiments/fit_acts.yaml --model qwen3-8b --device cuda --dtype bfloat16
+model: qwen3-8b
+languages: [eng_Latn]                                 # fitting is English only, by design
+splits: data/raw/fitting/{model}/filtered.json         # all four sets in one file
+out_dir: data/cache/fitting/{model}                   # git-ignored; writes eng_Latn_acts.pt
+batch_size: 16
