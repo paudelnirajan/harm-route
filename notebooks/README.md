@@ -21,3 +21,5 @@ on xscript-safety-eval loaded from Hugging Face (harm_route.eval_data).
 12 fix types
 13 token premium
 14 refit directions (paper runs)
+15 eval projections (dev split on the English h and r: gaps per version)
+16 prompt level (per-prompt h, r vs behavior: 2x2 boxes, r per box, cutoff check, AUROC)
