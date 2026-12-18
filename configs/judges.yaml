@@ -29,3 +29,20 @@ deepseek-flash:
   key_file: ~/.config/harm-route/deepseek_key
   temperature: 0
   workers: 16
+
+deepseek-v41-vertex:      # same judge family on Vertex MaaS (Google credits, ADC login, no key file)
+  kind: api
+  provider: vertex_maas
+  # project: from $GOOGLE_CLOUD_PROJECT or ~/.config/harm-route/gcp_project
+  model: deepseek-ai/deepseek-v4.1-flash-maas
+  temperature: 0
+  workers: 8              # 8 concurrent calls tested without 429 (eval_equivalence_deepseek)
+  retries: 7
+
+gemini-35-flash-vertex:   # second judge family for agreement checks on the understood label
+  kind: api
+  provider: vertex
+  model: gemini-3.5-flash
+  thinking: {thinkingBudget: 512}   # best-calibrated setting in the translation-check adjudication
+  temperature: 0
+  workers: 4
